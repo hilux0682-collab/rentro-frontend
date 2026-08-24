@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+/* Class-based dark mode: `dark:` utilities activate when .dark is on <html> */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+/* ── Tenant portal design system (light glassmorphism) ────────────── */
+/* Overridden per-theme in the .dark block below. */
+@theme {
+  --color-ink: #14213d;
+  --color-muted: #64748b;
+  --color-brand: #00b87c;
+  --color-brand-deep: #009e6b;
+  --color-mint: #ddf9ee;
+  --color-cyan-soft: #e8faff;
+  --color-lavender: #f0edff;
+  --color-yellow-soft: #fff6de;
+  --color-pink-soft: #fdebfa;
+  --color-surface: #f7f9fc;
+  --color-glass: rgba(255, 255, 255, 0.7);
+  --color-glass-soft: rgba(255, 255, 255, 0.6);
+  --color-glass-strong: rgba(255, 255, 255, 0.85);
+  --color-line: rgba(255, 255, 255, 0.7);
+  --shadow-glass: 0 8px 30px rgba(20, 33, 61, 0.06);
+  --shadow-glass-strong: 0 8px 30px rgba(20, 33, 61, 0.1);
+}
+
+/* ── Dark theme overrides for the tenant design system ────────────── */
+.dark {
+  --background: #0b0f19;
+  --foreground: #f1f5f9;
+
+  --color-ink: #f1f5f9;
+  --color-muted: #94a3b8;
+  --color-brand: #00d68f;
+  --color-brand-deep: #00b87c;
+  --color-mint: rgba(16, 185, 129, 0.16);
+  --color-cyan-soft: rgba(56, 189, 248, 0.14);
+  --color-lavender: rgba(139, 92, 246, 0.16);
+  --color-yellow-soft: rgba(245, 158, 11, 0.16);
+  --color-pink-soft: rgba(244, 114, 182, 0.15);
+  --color-surface: #0b0f19;
+  --color-glass: rgba(19, 24, 38, 0.78);
+  --color-glass-soft: rgba(255, 255, 255, 0.05);
+  --color-glass-strong: rgba(255, 255, 255, 0.09);
+  --color-line: rgba(255, 255, 255, 0.08);
+  --shadow-glass: 0 8px 30px rgba(0, 0, 0, 0.35);
+  --shadow-glass-strong: 0 8px 30px rgba(0, 0, 0, 0.45);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.dark) {
+    --background: #0a0a0a;
+    --foreground: #ededed;
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Arial, Helvetica, sans-serif;
+}
