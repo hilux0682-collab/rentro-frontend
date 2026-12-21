@@ -13,7 +13,8 @@ import { Modal } from '@/components/ui/Modal';
 import { MonthPicker } from '@/components/ui/MonthPicker';
 import { DatePicker } from '@/components/ui/DatePicker';
 import { ReceiptPrintModal, type ReceiptData } from '@/components/ui/ReceiptPrintModal';
-import { CreditCard, Plus, CheckCircle2, Search, FileText, Zap, X } from 'lucide-react';
+import { CreditCard, Plus, CheckCircle2, Search, FileText, Zap, X, Trash2, TrendingUp, CalendarDays, Wallet } from 'lucide-react';
+import { toast } from 'sonner';
 import { formatCurrency, formatMonth } from '@/lib/utils';
 
 interface RentEntry {
@@ -22,6 +23,7 @@ interface RentEntry {
   rentAmount: number;
   electricityBill: number;
   totalAmount: number;
+  paidAmount?: number;
   status: 'Paid' | 'Pending' | 'Partial';
   paymentMethod?: string;
   tenant?: { _id: string; name: string; roomNumber: string };
@@ -47,6 +49,7 @@ export default function OwnerRentPage() {
   const queryClient = useQueryClient();
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [updatingEntry, setUpdatingEntry] = useState<RentEntry | null>(null);
+  const [deletingEntry, setDeletingEntry] = useState<RentEntry | null>(null);
   const [selectedReceipt, setSelectedReceipt] = useState<ReceiptData | null>(null);
 
   // Filters
@@ -84,6 +87,62 @@ export default function OwnerRentPage() {
       return res.data.data;
     },
   });
+
+  // Fetch all rent entries for collection summary (all-time & month-wise)
+  const { data: allRentEntries = [] } = useQuery<RentEntry[]>({
+    queryKey: ['rent-entries-all'],
+    queryFn: async () => {
+      const res = await api.get('/rent');
+      return res.data.data;
+    },
+  });
+
+  // Delete Rent Entry Mutation
+  const deleteRentMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await api.delete(`/rent/${id}`);
+      return res.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['rent-entries'] });
+      queryClient.invalidateQueries({ queryKey: ['rent-entries-all'] });
+      queryClient.invalidateQueries({ queryKey: ['owner-dashboard'] });
+      setDeletingEntry(null);
+      toast.success('Rent entry deleted successfully.');
+    },
+    onError: () => {
+      toast.error('Failed to delete rent entry.');
+    },
+  });
+
+  // Compute collection totals
+  const getCollectedAmount = (entry: RentEntry) => {
+    if (entry.status === 'Paid') return entry.paidAmount || entry.totalAmount;
+    if (entry.status === 'Partial') return entry.paidAmount || 0;
+    return 0;
+  };
+
+  const totalCollectedAllTime = allRentEntries.reduce((sum, e) => sum + getCollectedAmount(e), 0);
+  const selectedMonthEntries = monthFilter
+    ? allRentEntries.filter((e) => e.month === monthFilter)
+    : allRentEntries;
+  const selectedMonthCollected = selectedMonthEntries.reduce((sum, e) => sum + getCollectedAmount(e), 0);
+  const selectedMonthPending = selectedMonthEntries.reduce(
+    (sum, e) => sum + Math.max(0, e.totalAmount - getCollectedAmount(e)),
+    0
+  );
+
+  // Month-wise breakdown (latest 6 months)
+  const monthWiseMap = allRentEntries.reduce<Record<string, { collected: number; pending: number }>>((acc, entry) => {
+    if (!acc[entry.month]) acc[entry.month] = { collected: 0, pending: 0 };
+    const collected = getCollectedAmount(entry);
+    acc[entry.month].collected += collected;
+    acc[entry.month].pending += Math.max(0, entry.totalAmount - collected);
+    return acc;
+  }, {});
+  const monthWiseSummary = Object.entries(monthWiseMap)
+    .sort(([a], [b]) => b.localeCompare(a))
+    .slice(0, 6);
 
   // Fetch Electricity Readings (for autofilling the bill amount)
   const { data: electricityReadings = [] } = useQuery<ElectricityReading[]>({
@@ -172,6 +231,7 @@ export default function OwnerRentPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['rent-entries'] });
+      queryClient.invalidateQueries({ queryKey: ['rent-entries-all'] });
       queryClient.invalidateQueries({ queryKey: ['owner-dashboard'] });
       setIsAddModalOpen(false);
     },
@@ -193,6 +253,7 @@ export default function OwnerRentPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['rent-entries'] });
+      queryClient.invalidateQueries({ queryKey: ['rent-entries-all'] });
       queryClient.invalidateQueries({ queryKey: ['owner-dashboard'] });
       setUpdatingEntry(null);
     },
@@ -243,6 +304,86 @@ export default function OwnerRentPage() {
           Create Monthly Bill
         </Button>
       </div>
+
+      {/* Collection Summary Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <Card className="p-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Total Collected (All Time)</p>
+              <p className="mt-1 text-2xl font-black text-emerald-600 dark:text-emerald-400">
+                {formatCurrency(totalCollectedAllTime)}
+              </p>
+            </div>
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
+              <Wallet className="h-5 w-5" />
+            </div>
+          </div>
+        </Card>
+
+        <Card className="p-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+                {monthFilter ? formatMonth(monthFilter) : 'Selected Month'} Collected
+              </p>
+              <p className="mt-1 text-2xl font-black text-indigo-600 dark:text-indigo-400">
+                {formatCurrency(selectedMonthCollected)}
+              </p>
+            </div>
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-400">
+              <TrendingUp className="h-5 w-5" />
+            </div>
+          </div>
+        </Card>
+
+        <Card className="p-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+                {monthFilter ? formatMonth(monthFilter) : 'Selected Month'} Pending
+              </p>
+              <p className="mt-1 text-2xl font-black text-rose-600 dark:text-rose-400">
+                {formatCurrency(selectedMonthPending)}
+              </p>
+            </div>
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400">
+              <CalendarDays className="h-5 w-5" />
+            </div>
+          </div>
+        </Card>
+      </div>
+
+      {/* Month-wise Breakdown */}
+      {monthWiseSummary.length > 0 && (
+        <Card className="p-4">
+          <p className="mb-3 text-xs font-bold uppercase tracking-wider text-muted">Month-wise Collection</p>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            {monthWiseSummary.map(([month, data]) => (
+              <button
+                key={month}
+                type="button"
+                onClick={() => setMonthFilter(month)}
+                className={`rounded-xl border p-3 text-left transition-colors ${
+                  monthFilter === month
+                    ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/40'
+                    : 'border-line bg-glass-soft hover:bg-glass'
+                }`}
+              >
+                <p className="text-[11px] font-bold text-ink">{formatMonth(month)}</p>
+                <p className="mt-1 text-xs font-black text-emerald-600 dark:text-emerald-400">
+                  {formatCurrency(data.collected)}
+                </p>
+                {data.pending > 0 && (
+                  <p className="text-[10px] font-semibold text-rose-500">
+                    Due: {formatCurrency(data.pending)}
+                  </p>
+                )}
+              </button>
+            ))}
+          </div>
+        </Card>
+      )}
 
       {/* Filter Bar */}
       <Card className="p-4">
@@ -323,26 +464,37 @@ export default function OwnerRentPage() {
                     <Badge variant={entry.status.toLowerCase() as BadgeProps['variant']}>{entry.status}</Badge>
                   </td>
                   <td className="py-3.5 px-4 font-medium text-muted">{entry.paymentMethod || '—'}</td>
-                  <td className="py-3.5 px-4 text-right space-x-2">
-                    {entry.status === 'Paid' ? (
+                  <td className="py-3.5 px-4 text-right">
+                    <div className="flex items-center justify-end gap-2">
+                      {entry.status === 'Paid' ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          leftIcon={<FileText className="h-3.5 w-3.5 text-indigo-600" />}
+                          onClick={() => handleViewReceipt(entry._id)}
+                        >
+                          Receipt
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="success"
+                          size="sm"
+                          leftIcon={<CheckCircle2 className="h-3.5 w-3.5" />}
+                          onClick={() => setUpdatingEntry(entry)}
+                        >
+                          Mark Paid
+                        </Button>
+                      )}
                       <Button
                         variant="outline"
                         size="sm"
-                        leftIcon={<FileText className="h-3.5 w-3.5 text-indigo-600" />}
-                        onClick={() => handleViewReceipt(entry._id)}
+                        aria-label="Delete rent entry"
+                        onClick={() => setDeletingEntry(entry)}
+                        className="text-rose-500 hover:border-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/10"
                       >
-                        Receipt
+                        <Trash2 className="h-3.5 w-3.5" />
                       </Button>
-                    ) : (
-                      <Button
-                        variant="success"
-                        size="sm"
-                        leftIcon={<CheckCircle2 className="h-3.5 w-3.5" />}
-                        onClick={() => setUpdatingEntry(entry)}
-                      >
-                        Mark Paid
-                      </Button>
-                    )}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -504,6 +656,43 @@ export default function OwnerRentPage() {
                 }
               >
                 Confirm Payment & Issue Receipt
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Delete Confirmation Modal */}
+      <Modal
+        isOpen={!!deletingEntry}
+        onClose={() => setDeletingEntry(null)}
+        title="Delete Rent Entry"
+        description="This action cannot be undone. Any linked receipt will also be removed."
+      >
+        {deletingEntry && (
+          <div className="space-y-4">
+            <div className="space-y-1 rounded-xl border border-rose-200 bg-rose-50/70 p-4 text-xs dark:border-rose-900/60 dark:bg-rose-950/30">
+              <p className="text-muted">
+                Tenant: <span className="font-bold text-ink">{deletingEntry.tenant?.name || 'N/A'}</span>
+              </p>
+              <p className="text-muted">
+                Month: <span className="font-semibold text-ink">{formatMonth(deletingEntry.month)}</span>
+              </p>
+              <p className="text-muted">
+                Amount: <span className="font-black text-rose-600 dark:text-rose-400">{formatCurrency(deletingEntry.totalAmount)}</span>
+              </p>
+            </div>
+
+            <div className="flex justify-end gap-3 pt-2">
+              <Button variant="secondary" onClick={() => setDeletingEntry(null)}>
+                Cancel
+              </Button>
+              <Button
+                variant="danger"
+                isLoading={deleteRentMutation.isPending}
+                onClick={() => deleteRentMutation.mutate(deletingEntry._id)}
+              >
+                Delete Entry
               </Button>
             </div>
           </div>
