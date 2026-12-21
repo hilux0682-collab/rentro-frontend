@@ -1,9 +1,10 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Inter } from 'next/font/google';
 import './globals.css';
 import { AuthProvider } from '@/context/AuthContext';
 import { QueryProvider } from '@/components/providers/QueryProvider';
 import { ThemeProvider } from '@/components/providers/ThemeProvider';
+import { PwaRegister } from '@/components/providers/PwaRegister';
 import { Toaster } from 'sonner';
 
 const inter = Inter({ subsets: ['latin'] });
@@ -14,6 +15,16 @@ const themeInitScript = `(function(){try{var t=localStorage.getItem('theme');if(
 export const metadata: Metadata = {
   title: 'Rentro - Modern Tenant Management System',
   description: 'Production-ready mobile-first tenant management platform for property owners and tenants.',
+  manifest: '/manifest.json',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'Rentro',
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: '#10b981',
 };
 
 export default function RootLayout({
@@ -29,6 +40,7 @@ export default function RootLayout({
           <AuthProvider>
             <ThemeProvider>
               {children}
+              <PwaRegister />
               <Toaster richColors position="top-center" />
             </ThemeProvider>
           </AuthProvider>

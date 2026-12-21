@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { api } from '@/lib/api';
+import { api, getApiErrorMessage } from '@/lib/api';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card';
 import { Badge, type BadgeProps } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -20,6 +20,7 @@ import {
   Phone,
   Search,
   MessageCircle,
+  Bell,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatCurrency, formatDate, formatMonth } from '@/lib/utils';
@@ -67,6 +68,20 @@ export default function OwnerDashboardPage() {
     },
     onError: () => {
       toast.error('Failed to update payment status. Please try again.');
+    },
+  });
+
+  // Send Push Reminder Mutation
+  const pushReminderMutation = useMutation({
+    mutationFn: async (rentEntryId: string) => {
+      const res = await api.post(`/notifications/remind/${rentEntryId}`);
+      return res.data;
+    },
+    onSuccess: (data) => {
+      toast.success(data?.message || 'Push notification sent!');
+    },
+    onError: (error) => {
+      toast.error(getApiErrorMessage(error, 'Failed to send push notification.'));
     },
   });
 
@@ -276,6 +291,16 @@ export default function OwnerDashboardPage() {
                       <td className="py-3 px-3 text-muted">{formatDate(entry.dueDate)}</td>
                       <td className="py-3 px-3 text-right">
                         <div className="flex items-center justify-end gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            leftIcon={<Bell className="h-3.5 w-3.5 text-indigo-500" />}
+                            isLoading={pushReminderMutation.isPending && pushReminderMutation.variables === entry._id}
+                            onClick={() => pushReminderMutation.mutate(entry._id)}
+                            className="hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-500/10"
+                          >
+                            Push
+                          </Button>
                           <Button
                             variant="outline"
                             size="sm"

@@ -3,6 +3,9 @@
 import React from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/components/providers/ThemeProvider';
+import { subscribeToPushNotifications } from '@/lib/push';
+import { getApiErrorMessage } from '@/lib/api';
+import { toast } from 'sonner';
 import { Bell, LogOut, Sun, Moon } from 'lucide-react';
 
 export const TenantHeader: React.FC = () => {
@@ -11,6 +14,17 @@ export const TenantHeader: React.FC = () => {
 
   const name = user?.name || 'Tenant';
   const initial = name.charAt(0).toUpperCase();
+
+  const handleEnableNotifications = async () => {
+    try {
+      await subscribeToPushNotifications();
+      toast.success('Push notifications enabled! You will receive rent reminders.');
+    } catch (error) {
+      toast.error(
+        getApiErrorMessage(error, error instanceof Error ? error.message : 'Could not enable notifications.')
+      );
+    }
+  };
 
   return (
     <header className="sticky top-0 z-30 px-5 pt-4">
@@ -45,7 +59,8 @@ export const TenantHeader: React.FC = () => {
           </button>
           <button
             type="button"
-            aria-label="Notifications"
+            aria-label="Enable notifications"
+            onClick={handleEnableNotifications}
             className="relative flex h-9 w-9 items-center justify-center rounded-full border border-line bg-glass-strong text-ink shadow-sm transition-colors hover:bg-white dark:hover:bg-white/15"
           >
             <Bell className="h-4 w-4" />
