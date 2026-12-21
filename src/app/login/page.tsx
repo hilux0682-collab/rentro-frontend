@@ -4,10 +4,11 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AxiosError } from 'axios';
+import { toast } from 'sonner';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { Building2, Phone, Lock, AlertCircle, ShieldCheck } from 'lucide-react';
+import { Building2, Phone, Lock, ShieldCheck } from 'lucide-react';
 
 export default function TenantLoginPage() {
   const router = useRouter();
@@ -16,16 +17,14 @@ export default function TenantLoginPage() {
   const [mobileNumber, setMobileNumber] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMsg('');
     setIsLoading(true);
 
     try {
       if (!mobileNumber || !password) {
-        setErrorMsg('Please provide both mobile number and password.');
+        toast.error('Please provide both mobile number and password.');
         setIsLoading(false);
         return;
       }
@@ -33,16 +32,10 @@ export default function TenantLoginPage() {
       router.push('/tenant/dashboard');
     } catch (error) {
       const message = (error as AxiosError<{ message?: string }>).response?.data?.message;
-      setErrorMsg(message || 'Login failed. Please verify credentials.');
+      toast.error(message || 'Login failed. Please verify credentials.');
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const handleDemoFill = () => {
-    setErrorMsg('');
-    setMobileNumber('9876543210');
-    setPassword('tenant123');
   };
 
   return (
@@ -65,27 +58,6 @@ export default function TenantLoginPage() {
 
         {/* Card */}
         <div className="rounded-3xl border border-slate-800 bg-slate-900/80 p-6 sm:p-8 shadow-2xl backdrop-blur-xl space-y-6">
-          {/* Quick Demo Fill */}
-          <div className="rounded-2xl bg-slate-950/40 p-3 border border-slate-800/60 text-center space-y-2">
-            <p className="text-[11px] font-semibold text-slate-400">⚡ Instant Tenant Demo Login:</p>
-            <Button
-              variant="secondary"
-              size="sm"
-              className="w-full text-[11px] h-8 bg-slate-800 text-emerald-300 hover:bg-slate-700"
-              onClick={handleDemoFill}
-            >
-              Fill Tenant Demo Credentials
-            </Button>
-          </div>
-
-          {/* Error Banner */}
-          {errorMsg && (
-            <div className="flex items-center gap-2 rounded-xl bg-rose-950/60 border border-rose-800 p-3 text-xs text-rose-300 animate-in fade-in">
-              <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
-              <span>{errorMsg}</span>
-            </div>
-          )}
-
           {/* Login Form */}
           <form onSubmit={handleLogin} className="space-y-4">
             <Input

@@ -4,10 +4,11 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AxiosError } from 'axios';
+import { toast } from 'sonner';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { ShieldCheck, Mail, Lock, AlertCircle, UserCheck } from 'lucide-react';
+import { ShieldCheck, Mail, Lock, UserCheck } from 'lucide-react';
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -16,16 +17,14 @@ export default function AdminLoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMsg('');
     setIsLoading(true);
 
     try {
       if (!email || !password) {
-        setErrorMsg('Please provide both email and password.');
+        toast.error('Please provide both email and password.');
         setIsLoading(false);
         return;
       }
@@ -33,14 +32,13 @@ export default function AdminLoginPage() {
       router.push('/owner/dashboard');
     } catch (error) {
       const message = (error as AxiosError<{ message?: string }>).response?.data?.message;
-      setErrorMsg(message || 'Login failed. Please verify credentials.');
+      toast.error(message || 'Login failed. Please verify credentials.');
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleDemoFill = () => {
-    setErrorMsg('');
     setEmail('owner@demo.com');
     setPassword('password123');
   };
@@ -77,14 +75,6 @@ export default function AdminLoginPage() {
               Fill Owner Demo Credentials
             </Button>
           </div>
-
-          {/* Error Banner */}
-          {errorMsg && (
-            <div className="flex items-center gap-2 rounded-xl bg-rose-950/60 border border-rose-800 p-3 text-xs text-rose-300 animate-in fade-in">
-              <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
-              <span>{errorMsg}</span>
-            </div>
-          )}
 
           {/* Login Form */}
           <form onSubmit={handleLogin} className="space-y-4">
