@@ -15,7 +15,7 @@ export default function OwnerLayout({ children }: { children: React.ReactNode })
   useEffect(() => {
     if (!isLoading) {
       if (!token || !user || user.role !== 'owner') {
-        router.replace('/login');
+        router.replace('/admin/login');
       }
     }
   }, [user, token, isLoading, router]);

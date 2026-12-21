@@ -116,11 +116,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = () => {
+    const redirectPath = user?.role === 'owner' ? '/admin/login' : '/login';
     localStorage.removeItem('token');
     setToken(null);
     setUser(null);
     setTenant(null);
-    window.location.href = '/login';
+    window.location.href = redirectPath;
   };
 
   const refetchUser = async () => {
