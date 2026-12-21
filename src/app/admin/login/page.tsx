@@ -3,8 +3,8 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AxiosError } from 'axios';
 import { toast } from 'sonner';
+import { getApiErrorMessage } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -31,8 +31,7 @@ export default function AdminLoginPage() {
       await ownerLogin(email, password);
       router.push('/owner/dashboard');
     } catch (error) {
-      const message = (error as AxiosError<{ message?: string }>).response?.data?.message;
-      toast.error(message || 'Login failed. Please verify credentials.');
+      toast.error(getApiErrorMessage(error, 'Login failed. Please verify credentials.'));
     } finally {
       setIsLoading(false);
     }
