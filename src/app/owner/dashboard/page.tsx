@@ -19,7 +19,9 @@ import {
   CheckCircle2,
   Phone,
   Search,
+  MessageCircle,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { formatCurrency, formatDate, formatMonth } from '@/lib/utils';
 
 interface PendingEntry {
@@ -61,8 +63,25 @@ export default function OwnerDashboardPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['owner-dashboard'] });
       setSelectedPendingEntry(null);
+      toast.success('Payment marked as paid & receipt generated!');
+    },
+    onError: () => {
+      toast.error('Failed to update payment status. Please try again.');
     },
   });
+
+  const handleWhatsAppReminder = (entry: PendingEntry) => {
+    const mobile = entry.tenant?.mobileNumber;
+    if (!mobile) {
+      toast.error('Tenant mobile number not found.');
+      return;
+    }
+    const cleanPhone = mobile.replace(/\D/g, '');
+    const phone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
+    const dueAmount = entry.totalAmount - (entry.paidAmount || 0);
+    const message = `Hi ${entry.tenant?.name || 'Tenant'},\nThis is a friendly reminder from Rentro that your rent for ${formatMonth(entry.month)} of ${formatCurrency(dueAmount)} is pending (Due: ${formatDate(entry.dueDate)}).\nPlease pay at your earliest convenience. if already paid then ignore this becasue this is an automated message. Thank you!`;
+    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
+  };
 
   if (isLoading) {
     return (
@@ -256,14 +275,25 @@ export default function OwnerDashboardPage() {
                       </td>
                       <td className="py-3 px-3 text-muted">{formatDate(entry.dueDate)}</td>
                       <td className="py-3 px-3 text-right">
-                        <Button
-                          variant="success"
-                          size="sm"
-                          leftIcon={<CheckCircle2 className="h-3.5 w-3.5" />}
-                          onClick={() => setSelectedPendingEntry(entry)}
-                        >
-                          Mark Paid
-                        </Button>
+                        <div className="flex items-center justify-end gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            leftIcon={<MessageCircle className="h-3.5 w-3.5 text-emerald-500" />}
+                            onClick={() => handleWhatsAppReminder(entry)}
+                            className="hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-600 dark:hover:bg-emerald-500/10"
+                          >
+                            Remind
+                          </Button>
+                          <Button
+                            variant="success"
+                            size="sm"
+                            leftIcon={<CheckCircle2 className="h-3.5 w-3.5" />}
+                            onClick={() => setSelectedPendingEntry(entry)}
+                          >
+                            Mark Paid
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -288,7 +318,7 @@ export default function OwnerDashboardPage() {
               <p className="text-xs text-muted">Room: <span className="font-semibold text-indigo-600">#{selectedPendingEntry.tenant?.roomNumber}</span></p>
               <p className="text-xs text-muted">Month: <span className="font-semibold text-ink">{formatMonth(selectedPendingEntry.month)}</span></p>
               <p className="text-lg font-black text-emerald-600 dark:text-emerald-400 mt-2">
-                Total Dues: {formatCurrency(selectedPendingEntry.totalAmount)}
+                Total Dues: {formatCurrency(selectedPendingEntry.totalAmount - (selectedPendingEntry.paidAmount || 0))}
               </p>
             </div>
 
