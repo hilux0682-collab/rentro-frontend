@@ -8,7 +8,7 @@ import { getApiErrorMessage } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { Building2, Phone, Lock, ShieldCheck } from 'lucide-react';
+import { Building2, Phone, Lock, ShieldCheck, Eye, EyeOff } from 'lucide-react';
 
 export default function TenantLoginPage() {
   const router = useRouter();
@@ -16,6 +16,7 @@ export default function TenantLoginPage() {
 
   const [mobileNumber, setMobileNumber] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -71,11 +72,21 @@ export default function TenantLoginPage() {
 
             <Input
               label="Password"
-              type="password"
+              type={showPassword ? 'text' : 'password'}
               placeholder="••••••••"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               leftIcon={<Lock className="h-4 w-4" />}
+              rightIcon={
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="hover:text-slate-200 transition-colors cursor-pointer"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              }
               required
             />
 
@@ -93,13 +104,13 @@ export default function TenantLoginPage() {
           {/* Info Footer */}
           <div className="space-y-3 text-center text-[11px] text-slate-500">
             <p>Use the mobile number registered by your property owner.</p>
-            <Link
+            {/* <Link
               href="/admin/login"
               className="inline-flex items-center gap-1.5 text-indigo-400 hover:text-indigo-300 font-semibold transition-colors"
             >
               <ShieldCheck className="h-3.5 w-3.5" />
               Property Owner / Admin Login
-            </Link>
+            </Link> */}
           </div>
         </div>
       </div>
