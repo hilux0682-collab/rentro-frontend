@@ -67,13 +67,14 @@ export default function OwnerRentPage() {
   const [paymentMethod, setPaymentMethod] = useState('UPI');
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Fetch Tenants for dropdown
+  // Fetch Tenants only when the Create Bill modal is opened
   const { data: tenants = [] } = useQuery<TenantItem[]>({
     queryKey: ['tenants'],
     queryFn: async () => {
       const res = await api.get('/tenants');
       return res.data.data;
     },
+    enabled: isAddModalOpen,
   });
 
   // Fetch Rent Entries
@@ -144,13 +145,14 @@ export default function OwnerRentPage() {
     .sort(([a], [b]) => b.localeCompare(a))
     .slice(0, 6);
 
-  // Fetch Electricity Readings (for autofilling the bill amount)
+  // Fetch Electricity Readings only when the Create Bill modal is opened
   const { data: electricityReadings = [] } = useQuery<ElectricityReading[]>({
     queryKey: ['electricity-readings'],
     queryFn: async () => {
       const res = await api.get('/electricity');
       return res.data.data;
     },
+    enabled: isAddModalOpen,
   });
 
   // Source of the autofilled electricity amount (for the info note)

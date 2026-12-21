@@ -115,8 +115,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const logout = () => {
+  const logout = async () => {
     const redirectPath = user?.role === 'owner' ? '/admin/login' : '/login';
+    try {
+      await api.post('/auth/logout');
+    } catch {
+      // continue redirecting even if request fails
+    }
     localStorage.removeItem('token');
     setToken(null);
     setUser(null);
