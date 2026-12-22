@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
 import { api } from '@/lib/api';
@@ -157,6 +157,16 @@ export default function OwnerRentPage() {
 
   // Source of the autofilled electricity amount (for the info note)
   const [autofillSource, setAutofillSource] = useState<ElectricityReading | null>(null);
+
+  // Auto-select first tenant once tenants finish loading after modal opens
+  useEffect(() => {
+    if (isAddModalOpen && !selectedTenantId && tenants.length > 0) {
+      const firstTenant = tenants[0];
+      setSelectedTenantId(firstTenant._id);
+      setRentAmount(firstTenant.monthlyRent);
+      applyElectricityAutofill(firstTenant._id, entryMonth);
+    }
+  }, [isAddModalOpen, selectedTenantId, tenants, entryMonth]);
 
   // Autofill the electricity bill whenever a meter reading exists for tenant + month
   const applyElectricityAutofill = (tenantId: string, month: string) => {
