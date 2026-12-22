@@ -41,6 +41,7 @@ export default function OwnerDashboardPage() {
   const [selectedPendingEntry, setSelectedPendingEntry] = useState<PendingEntry | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<'UPI' | 'Bank Transfer' | 'Cash' | 'Cheque' | 'Card'>('UPI');
   const [searchQuery, setSearchQuery] = useState('');
+  const [notificationLang, setNotificationLang] = useState<'en' | 'gu'>('en');
 
   // Fetch Dashboard Stats
   const { data: statsData, isLoading } = useQuery({
@@ -74,7 +75,9 @@ export default function OwnerDashboardPage() {
   // Send Push Reminder Mutation
   const pushReminderMutation = useMutation({
     mutationFn: async (rentEntryId: string) => {
-      const res = await api.post(`/notifications/remind/${rentEntryId}`);
+      const res = await api.post(`/notifications/remind/${rentEntryId}`, {
+        lang: notificationLang,
+      });
       return res.data;
     },
     onSuccess: (data) => {
@@ -94,7 +97,10 @@ export default function OwnerDashboardPage() {
     const cleanPhone = mobile.replace(/\D/g, '');
     const phone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
     const dueAmount = entry.totalAmount - (entry.paidAmount || 0);
-    const message = `Hi ${entry.tenant?.name || 'Tenant'},\nThis is a friendly reminder from Rentro that your rent for ${formatMonth(entry.month)} of ${formatCurrency(dueAmount)} is pending (Due: ${formatDate(entry.dueDate)}).\nPlease pay at your earliest convenience. if already paid then ignore this becasue this is an automated message. Thank you!`;
+    const message =
+      notificationLang === 'gu'
+        ? `નમસ્તે ${entry.tenant?.name || 'Tenant'},\nRentro તરફથી રીમાઇન્ડર છે કે ${formatMonth(entry.month)} મહિનાનું તમારું ${formatCurrency(dueAmount)} ભાડું બાકી છે (છેલ્લી તારીખ: ${formatDate(entry.dueDate)}).\nકૃપા કરીને સમયસર ચુકવણી કરો. જો પહેલેથી ચુકવી દીધું હોય તો આ message ignore કરો. આભાર!`
+        : `Hi ${entry.tenant?.name || 'Tenant'},\nThis is a friendly reminder from Rentro that your rent for ${formatMonth(entry.month)} of ${formatCurrency(dueAmount)} is pending (Due: ${formatDate(entry.dueDate)}).\nPlease pay at your earliest convenience. if already paid then ignore this becasue this is an automated message. Thank you!`;
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
   };
 
@@ -227,14 +233,40 @@ export default function OwnerDashboardPage() {
                 List of tenants with pending dues. Mark payments as paid instantly.
               </CardDescription>
             </div>
-            <div className="w-full sm:w-64">
-              <Input
-                placeholder="Search tenant or room..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                leftIcon={<Search className="h-4 w-4" />}
-                className="h-9 text-xs"
-              />
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <div className="inline-flex rounded-xl border border-line bg-glass-soft p-1 text-[11px] font-bold">
+                <button
+                  type="button"
+                  onClick={() => setNotificationLang('en')}
+                  className={`rounded-lg px-2.5 py-1 transition-colors ${
+                    notificationLang === 'en'
+                      ? 'bg-indigo-600 text-white'
+                      : 'text-muted hover:text-ink'
+                  }`}
+                >
+                  EN
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setNotificationLang('gu')}
+                  className={`rounded-lg px-2.5 py-1 transition-colors ${
+                    notificationLang === 'gu'
+                      ? 'bg-indigo-600 text-white'
+                      : 'text-muted hover:text-ink'
+                  }`}
+                >
+                  ગુજ
+                </button>
+              </div>
+              <div className="w-full sm:w-64">
+                <Input
+                  placeholder="Search tenant or room..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  leftIcon={<Search className="h-4 w-4" />}
+                  className="h-9 text-xs"
+                />
+              </div>
             </div>
           </div>
         </CardHeader>
