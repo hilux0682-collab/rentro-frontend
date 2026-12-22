@@ -14,6 +14,7 @@ import {
   Settings,
   X,
   Shield,
+  MessageSquareText,
 } from 'lucide-react';
 
 export interface OwnerSidebarProps {
@@ -28,6 +29,7 @@ export const ownerNavItems = [
   { label: 'Rent Collection', href: '/owner/rent', icon: CreditCard },
   { label: 'Electricity', href: '/owner/electricity', icon: Zap },
   { label: 'Receipts', href: '/owner/receipts', icon: FileText },
+  { label: 'Templates', href: '/owner/templates', icon: MessageSquareText },
   { label: 'Settings', href: '/owner/settings', icon: Settings },
 ];
 

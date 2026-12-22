@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, getApiErrorMessage } from '@/lib/api';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card';
@@ -21,59 +22,24 @@ import {
   Search,
   MessageCircle,
   Bell,
-  Plus,
-  Trash2,
+  MessageSquareText,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatCurrency, formatDate, formatMonth } from '@/lib/utils';
+import {
+  DEFAULT_TEMPLATES,
+  type ReminderTemplate,
+  getActiveTemplate,
+  fillTemplate as applyTemplateVars,
+} from '@/lib/templates';
 
-interface ReminderTemplate {
-  id: string;
-  name: string;
-  title: string;
-  body: string;
-  isDefault?: boolean;
-}
-
-const DEFAULT_TEMPLATES: ReminderTemplate[] = [
-  {
-    id: 'friendly-en',
-    name: 'Friendly (EN)',
-    title: 'Rent Payment Reminder',
-    body: 'Hi {name}, this is a friendly reminder from Rentro that your rent for {month} of {amount} is pending (Due: {dueDate}). Please pay at your earliest convenience. Thank you!',
-    isDefault: true,
-  },
-  {
-    id: 'friendly-gu',
-    name: 'Friendly (ગુજ)',
-    title: 'ભાડા ચુકવણી રીમાઇન્ડર',
-    body: 'નમસ્તે {name}, Rentro તરફથી રીમાઇન્ડર છે કે {month} મહિનાનું તમારું {amount} ભાડું બાકી છે (છેલ્લી તારીખ: {dueDate}). કૃપા કરીને સમયસર ચુકવણી કરો. આભાર!',
-    isDefault: true,
-  },
-  {
-    id: 'urgent-en',
-    name: 'Urgent / Final (EN)',
-    title: 'Final Rent Reminder',
-    body: 'Hi {name}, urgent reminder: your rent payment of {amount} for {month} is pending (Due: {dueDate}). Please complete the payment today to avoid late charges.',
-    isDefault: true,
-  },
-  {
-    id: 'urgent-gu',
-    name: 'Urgent / Last Day (ગુજ)',
-    title: 'તાત્કાલિક ભાડા રીમાઇન્ડર',
-    body: 'નમસ્તે {name}, {month} મહિનાનું તમારું {amount} ભાડું આજે ભરવાનું બાકી છે (છેલ્લી તારીખ: {dueDate}). કૃપા કરીને આજે જ ચુકવણી કરો.',
-    isDefault: true,
-  },
-];
-
-const fillTemplate = (text: string, entry: PendingEntry) => {
-  const dueAmount = entry.totalAmount - (entry.paidAmount || 0);
-  return text
-    .replaceAll('{name}', entry.tenant?.name || 'Tenant')
-    .replaceAll('{amount}', formatCurrency(dueAmount))
-    .replaceAll('{month}', formatMonth(entry.month))
-    .replaceAll('{dueDate}', formatDate(entry.dueDate));
-};
+const fillTemplate = (text: string, entry: PendingEntry) =>
+  applyTemplateVars(text, {
+    name: entry.tenant?.name || 'Tenant',
+    amount: formatCurrency(entry.totalAmount - (entry.paidAmount || 0)),
+    month: formatMonth(entry.month),
+    dueDate: formatDate(entry.dueDate),
+  });
 
 interface PendingEntry {
   _id: string;
@@ -91,78 +57,11 @@ export default function OwnerDashboardPage() {
   const [selectedPendingEntry, setSelectedPendingEntry] = useState<PendingEntry | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<'UPI' | 'Bank Transfer' | 'Cash' | 'Cheque' | 'Card'>('UPI');
   const [searchQuery, setSearchQuery] = useState('');
-  const [customTemplates, setCustomTemplates] = useState<ReminderTemplate[]>([]);
-  const [selectedTemplateId, setSelectedTemplateId] = useState<string>('friendly-en');
-  const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
-  const [newTplName, setNewTplName] = useState('');
-  const [newTplTitle, setNewTplTitle] = useState('');
-  const [newTplBody, setNewTplBody] = useState('');
+  const [activeTemplate, setActiveTemplate] = useState<ReminderTemplate>(DEFAULT_TEMPLATES[0]);
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem('rentro_custom_templates');
-      if (saved) setCustomTemplates(JSON.parse(saved));
-      const savedId = localStorage.getItem('rentro_selected_template_id');
-      if (savedId) setSelectedTemplateId(savedId);
-    } catch {
-      // ignore storage errors
-    }
+    setActiveTemplate(getActiveTemplate());
   }, []);
-
-  const allTemplates = [...DEFAULT_TEMPLATES, ...customTemplates];
-  const activeTemplate =
-    allTemplates.find((t) => t.id === selectedTemplateId) || DEFAULT_TEMPLATES[0];
-
-  const handleSelectTemplate = (id: string) => {
-    setSelectedTemplateId(id);
-    try {
-      localStorage.setItem('rentro_selected_template_id', id);
-    } catch {
-      // ignore
-    }
-  };
-
-  const handleAddTemplate = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newTplName.trim() || !newTplBody.trim()) {
-      toast.error('Please enter template name and message.');
-      return;
-    }
-    const created: ReminderTemplate = {
-      id: `custom-${Date.now()}`,
-      name: newTplName.trim(),
-      title: newTplTitle.trim() || 'Rentro Reminder',
-      body: newTplBody.trim(),
-    };
-    const next = [...customTemplates, created];
-    setCustomTemplates(next);
-    setSelectedTemplateId(created.id);
-    try {
-      localStorage.setItem('rentro_custom_templates', JSON.stringify(next));
-      localStorage.setItem('rentro_selected_template_id', created.id);
-    } catch {
-      // ignore
-    }
-    setNewTplName('');
-    setNewTplTitle('');
-    setNewTplBody('');
-    setIsTemplateModalOpen(false);
-    toast.success('Custom template saved & selected!');
-  };
-
-  const handleDeleteTemplate = (id: string) => {
-    const next = customTemplates.filter((t) => t.id !== id);
-    setCustomTemplates(next);
-    if (selectedTemplateId === id) {
-      handleSelectTemplate('friendly-en');
-    }
-    try {
-      localStorage.setItem('rentro_custom_templates', JSON.stringify(next));
-    } catch {
-      // ignore
-    }
-    toast.success('Template deleted.');
-  };
 
   // Fetch Dashboard Stats
   const { data: statsData, isLoading } = useQuery({
@@ -352,28 +251,13 @@ export default function OwnerDashboardPage() {
               </CardDescription>
             </div>
             <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-              <div className="flex items-center gap-1.5">
-                <select
-                  value={selectedTemplateId}
-                  onChange={(e) => handleSelectTemplate(e.target.value)}
-                  className="h-9 rounded-xl border border-line bg-glass-soft px-3 text-xs font-semibold text-ink focus:border-indigo-500 focus:outline-none"
-                >
-                  {allTemplates.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </select>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  leftIcon={<Plus className="h-3.5 w-3.5" />}
-                  onClick={() => setIsTemplateModalOpen(true)}
-                  className="h-9 text-xs"
-                >
-                  Template
-                </Button>
-              </div>
+              <Link
+                href="/owner/templates"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line bg-glass-soft px-3 text-xs font-semibold text-muted transition-colors hover:border-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-400"
+              >
+                <MessageSquareText className="h-3.5 w-3.5 text-indigo-500" />
+                <span>{activeTemplate.name}</span>
+              </Link>
               <div className="w-full sm:w-56">
                 <Input
                   placeholder="Search tenant or room..."
@@ -476,80 +360,6 @@ export default function OwnerDashboardPage() {
           )}
         </CardContent>
       </Card>
-
-      {/* Custom Template Manager Modal */}
-      <Modal
-        isOpen={isTemplateModalOpen}
-        onClose={() => setIsTemplateModalOpen(false)}
-        title="Manage Reminder Templates"
-        description="Use {name}, {amount}, {month}, and {dueDate} as dynamic placeholders."
-      >
-        <div className="space-y-4">
-          <form onSubmit={handleAddTemplate} className="space-y-3">
-            <Input
-              label="Template Name"
-              placeholder="e.g. Polite Gujarati"
-              value={newTplName}
-              onChange={(e) => setNewTplName(e.target.value)}
-              required
-            />
-            <Input
-              label="Push Notification Title"
-              placeholder="e.g. ભાડા રીમાઇન્ડર"
-              value={newTplTitle}
-              onChange={(e) => setNewTplTitle(e.target.value)}
-            />
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold uppercase tracking-wider text-muted">
-                Message Body
-              </label>
-              <textarea
-                rows={3}
-                placeholder="Hi {name}, your rent of {amount} for {month} is pending (Due: {dueDate})."
-                value={newTplBody}
-                onChange={(e) => setNewTplBody(e.target.value)}
-                required
-                className="w-full rounded-xl border border-line bg-glass-soft px-3.5 py-2.5 text-sm text-ink placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-              />
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button variant="secondary" type="button" onClick={() => setIsTemplateModalOpen(false)}>
-                Close
-              </Button>
-              <Button variant="primary" type="submit">
-                Save Template
-              </Button>
-            </div>
-          </form>
-
-          {customTemplates.length > 0 && (
-            <div className="border-t border-line pt-3 space-y-2">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted">
-                Your Custom Templates
-              </p>
-              {customTemplates.map((t) => (
-                <div
-                  key={t.id}
-                  className="flex items-start justify-between gap-2 rounded-xl border border-line bg-glass-soft p-3 text-xs"
-                >
-                  <div>
-                    <p className="font-bold text-ink">{t.name}</p>
-                    <p className="mt-0.5 text-[11px] text-muted">{t.body}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteTemplate(t.id)}
-                    className="rounded-lg p-1 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10"
-                    aria-label="Delete template"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </Modal>
 
       {/* Quick Mark as Paid Modal */}
       <Modal
